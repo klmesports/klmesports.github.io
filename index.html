@@ -27,12 +27,22 @@ html, body {
   font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
   overflow: hidden;
 }
+/* OBS Mode Transparent Override */
+html.obs-mode,
+body.obs-mode {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+body.obs-mode .status-screen {
+  display: none !important;
+}
 #app-frame {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   border: none;
+  background: transparent !important;
   z-index: 1;
   opacity: 0;
   transition: opacity 0.4s ease;
@@ -153,6 +163,13 @@ html, body {
   font-weight: 700;
 }
 </style>
+<script>
+  const initialParams = new URLSearchParams(window.location.search);
+  const isObsMode = initialParams.get("obs") === "1" || window.location.hash.startsWith("#obsview");
+  if (isObsMode) {
+    document.documentElement.classList.add("obs-mode");
+  }
+</script>
 </head>
 <body>
 
@@ -179,10 +196,14 @@ html, body {
   </div>
 </div>
 
-<iframe id="app-frame" title="KLM Esports Arena" allowfullscreen></iframe>
+<iframe id="app-frame" title="KLM Esports Arena" allowtransparency="true" allowfullscreen></iframe>
 
 <script>
 (function() {
+  if (isObsMode) {
+    document.body.classList.add("obs-mode");
+  }
+
   const _0x1a = "aHR0cHM6Ly9hZGFyc2gtdWRheWFrdW1hci1sLmtsbWVzcG9ydHN3ZWIud29ya2Vycy5kZXY=";
   const baseOrigin = atob(_0x1a);
   const secretPasscode = "ADARSH_BRO_GAMING_SINCE_2025";
@@ -194,6 +215,17 @@ html, body {
   let isLoaded = false;
   let isPopStateNavigation = false;
   let unlockInterval = null;
+
+  function enableTransparentWrapper() {
+    document.documentElement.classList.add("obs-mode");
+    document.body.classList.add("obs-mode");
+    statusScreen.classList.add("hidden");
+  }
+
+  function disableTransparentWrapper() {
+    document.documentElement.classList.remove("obs-mode");
+    document.body.classList.remove("obs-mode");
+  }
 
   function sendUnlockKey() {
     if (frame.contentWindow) {
@@ -220,6 +252,7 @@ html, body {
 
   function showError() {
     if (isLoaded) return;
+    disableTransparentWrapper();
     loaderBox.style.display = 'none';
     errorBox.classList.add('active');
     frame.style.display = 'none';
@@ -250,8 +283,14 @@ html, body {
       sendUnlockKey();
     } else if (event.data.type === 'KLM_NAVIGATE') {
       sendUnlockKey();
+      const navHash = String(event.data.hash || "");
+      if (navHash.startsWith("#obsview")) {
+        enableTransparentWrapper();
+      } else if (!isObsMode) {
+        disableTransparentWrapper();
+      }
       if (!isPopStateNavigation) {
-        history.pushState({ path: event.data.path || event.data.url }, '', window.location.pathname);
+        history.pushState({ path: event.data.path || event.data.url }, '', window.location.pathname + window.location.search);
       }
       isPopStateNavigation = false;
     }
@@ -272,8 +311,15 @@ html, body {
     clearTimeout(loadTimeout);
     showError();
   } else {
-    history.replaceState({ path: '/' }, '', window.location.pathname);
-    frame.src = baseOrigin;
+    history.replaceState({ path: '/' }, '', window.location.pathname + window.location.search);
+    const targetFrameUrl = new URL(baseOrigin);
+    if (window.location.search) {
+      targetFrameUrl.search = window.location.search;
+    }
+    if (window.location.hash) {
+      targetFrameUrl.hash = window.location.hash;
+    }
+    frame.src = targetFrameUrl.toString();
   }
 })();
 </script>
