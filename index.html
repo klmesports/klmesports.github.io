@@ -6,6 +6,7 @@
 <title>KLM Esports</title>
 <meta name="description" content="KLM Esports tournaments. Follow @kl_masters_esports on Instagram.">
 <link rel="icon" href="logo.jpg">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root {
   --bg: #0c0906;
@@ -162,6 +163,69 @@ body.obs-mode .status-screen {
   text-decoration: none;
   font-weight: 700;
 }
+
+/* Google Sign-In Overlay Modal on Public Wrapper (Hides private workers.dev URL) */
+#klm-google-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.86);
+  backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#klm-google-overlay.open {
+  display: flex;
+}
+.klm-google-modal-card {
+  width: 100%;
+  max-width: 390px;
+  background: #17120c;
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  padding: 24px 20px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.95), 0 0 25px rgba(224, 160, 48, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.klm-google-modal-card h3 {
+  color: var(--gold2);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.klm-google-modal-card p {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+#klm-parent-google-btn {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+.btn-google-cancel {
+  background: transparent;
+  border: 1px solid #4a3927;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 8px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 4px;
+}
+.btn-google-cancel:hover {
+  border-color: var(--gold);
+  color: var(--gold2);
+}
 </style>
 <script>
   const initialParams = new URLSearchParams(window.location.search);
@@ -196,6 +260,17 @@ body.obs-mode .status-screen {
   </div>
 </div>
 
+<!-- Public-Domain Google Sign-In Overlay (Keeps private workers.dev link completely hidden) -->
+<div id="klm-google-overlay" role="dialog" aria-modal="true" aria-label="Continue with Google">
+  <div class="klm-google-modal-card">
+    <div class="brand-badge" style="margin-bottom:4px;font-size:1.15rem;">KLM <span>ESPORTS</span></div>
+    <h3>Continue with Google</h3>
+    <p>Sign in securely with your Google Account to continue to KLM Esports.</p>
+    <div id="klm-parent-google-btn"></div>
+    <button type="button" class="btn-google-cancel" id="klm-google-cancel-btn">Cancel</button>
+  </div>
+</div>
+
 <iframe id="app-frame" title="KLM Esports Arena" allowtransparency="true" allowfullscreen></iframe>
 
 <script>
@@ -204,6 +279,7 @@ body.obs-mode .status-screen {
     document.body.classList.add("obs-mode");
   }
 
+  const GOOGLE_CLIENT_ID = "789039892681-3indt2kjj3gk0c7nkrqkfelddt7l1bqt.apps.googleusercontent.com";
   const _0x1a = "aHR0cHM6Ly9hZGFyc2gtdWRheWFrdW1hci1sLmtsbWVzcG9ydHN3ZWIud29ya2Vycy5kZXY=";
   const baseOrigin = atob(_0x1a);
   const secretPasscode = "ADARSH_BRO_GAMING_SINCE_2025";
@@ -211,10 +287,71 @@ body.obs-mode .status-screen {
   const statusScreen = document.getElementById('status-screen');
   const loaderBox = document.getElementById('loader-box');
   const errorBox = document.getElementById('error-box');
+  const googleOverlay = document.getElementById('klm-google-overlay');
+  const googleBtnHost = document.getElementById('klm-parent-google-btn');
+  const googleCancelBtn = document.getElementById('klm-google-cancel-btn');
 
   let isLoaded = false;
   let isPopStateNavigation = false;
   let unlockInterval = null;
+  let googleInitDone = false;
+
+  function closeParentGoogleOverlay(notifyFrameCancelled) {
+    googleOverlay.classList.remove('open');
+    if (notifyFrameCancelled && frame.contentWindow) {
+      frame.contentWindow.postMessage({
+        type: 'KLM_GOOGLE_CANCELLED'
+      }, baseOrigin);
+    }
+  }
+
+  function handleParentGoogleCallback(response) {
+    closeParentGoogleOverlay(false);
+    if (response && response.credential && frame.contentWindow) {
+      frame.contentWindow.postMessage({
+        type: 'KLM_GOOGLE_CREDENTIAL',
+        credential: response.credential
+      }, baseOrigin);
+    } else if (frame.contentWindow) {
+      frame.contentWindow.postMessage({
+        type: 'KLM_GOOGLE_CANCELLED'
+      }, baseOrigin);
+    }
+  }
+
+  function openParentGoogleOverlay() {
+    googleOverlay.classList.add('open');
+    function renderGsiButton() {
+      if (typeof window.google === 'undefined' || !window.google.accounts || !window.google.accounts.id) {
+        googleBtnHost.innerHTML = '<span style="color:#ffd27a;font-size:0.88rem;">Loading Google Sign-In...</span>';
+        setTimeout(renderGsiButton, 250);
+        return;
+      }
+      if (!googleInitDone) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleParentGoogleCallback,
+          auto_select: false,
+          cancel_on_tap_outside: true
+        });
+        googleInitDone = true;
+      }
+      googleBtnHost.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnHost, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'rectangular',
+        text: 'continue_with',
+        width: 300
+      });
+    }
+    renderGsiButton();
+  }
+
+  googleCancelBtn.addEventListener('click', () => closeParentGoogleOverlay(true));
+  googleOverlay.addEventListener('click', (e) => {
+    if (e.target === googleOverlay) closeParentGoogleOverlay(true);
+  });
 
   function enableTransparentWrapper() {
     document.documentElement.classList.add("obs-mode");
@@ -281,6 +418,8 @@ body.obs-mode .status-screen {
 
     if (event.data.type === 'KLM_READY') {
       sendUnlockKey();
+    } else if (event.data.type === 'KLM_OPEN_GOOGLE_LOGIN') {
+      openParentGoogleOverlay();
     } else if (event.data.type === 'KLM_NAVIGATE') {
       sendUnlockKey();
       const navHash = String(event.data.hash || "");
@@ -297,6 +436,10 @@ body.obs-mode .status-screen {
   });
 
   window.addEventListener('popstate', (event) => {
+    if (googleOverlay.classList.contains('open')) {
+      closeParentGoogleOverlay(true);
+      return;
+    }
     if (frame.contentWindow) {
       isPopStateNavigation = true;
       if (event.state && event.state.path) {
