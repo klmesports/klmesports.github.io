@@ -1,0 +1,25 @@
+{
+  "name": "KLM Esports",
+  "short_name": "KLM Esports",
+  "description": "KLM Esports tournaments. Follow @kl_masters_esports on Instagram.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0906",
+  "theme_color": "#0c0906",
+  "icons": [
+    {
+      "src": "logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KLM Esports</title>
 <meta name="description" content="KLM Esports tournaments. Follow @kl_masters_esports on Instagram.">
+<meta name="theme-color" content="#0c0906">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KLM Esports">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="logo.jpg">
+<link rel="apple-touch-icon" href="logo.jpg">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root {
@@ -274,6 +281,13 @@ body.obs-mode .status-screen {
 <iframe id="app-frame" title="KLM Esports Arena" allowtransparency="true" allowfullscreen></iframe>
 
 <script>
+// Register PWA Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
 (function() {
   if (isObsMode) {
     document.body.classList.add("obs-mode");
@@ -412,8 +426,6 @@ body.obs-mode .status-screen {
     showError();
   });
 
-  let lastPushedHash = "";
-
   window.addEventListener('message', (event) => {
     if (event.origin !== baseOrigin) return;
     if (!event.data || typeof event.data !== 'object') return;
@@ -422,12 +434,6 @@ body.obs-mode .status-screen {
       sendUnlockKey();
     } else if (event.data.type === 'KLM_OPEN_GOOGLE_LOGIN') {
       openParentGoogleOverlay();
-    } else if (event.data.type === 'KLM_GO_HOME') {
-      sendUnlockKey();
-      if (!isObsMode) disableTransparentWrapper();
-      lastPushedHash = "";
-      isPopStateNavigation = false;
-      history.replaceState({ path: '/', hash: '' }, '', window.location.pathname + window.location.search);
     } else if (event.data.type === 'KLM_NAVIGATE') {
       sendUnlockKey();
       const navHash = String(event.data.hash || "");
@@ -436,12 +442,8 @@ body.obs-mode .status-screen {
       } else if (!isObsMode) {
         disableTransparentWrapper();
       }
-      if (!navHash) {
-        lastPushedHash = "";
-        history.replaceState({ path: '/', hash: '' }, '', window.location.pathname + window.location.search);
-      } else if (!isPopStateNavigation && navHash !== lastPushedHash) {
-        lastPushedHash = navHash;
-        history.pushState({ path: event.data.path || event.data.url, hash: navHash }, '', window.location.pathname + window.location.search);
+      if (!isPopStateNavigation) {
+        history.pushState({ path: event.data.path || event.data.url }, '', window.location.pathname + window.location.search);
       }
       isPopStateNavigation = false;
     }
@@ -454,8 +456,11 @@ body.obs-mode .status-screen {
     }
     if (frame.contentWindow) {
       isPopStateNavigation = true;
-      frame.contentWindow.postMessage({ type: 'KLM_GO_BACK' }, baseOrigin);
-      setTimeout(() => { isPopStateNavigation = false; }, 350);
+      if (event.state && event.state.path) {
+        frame.contentWindow.postMessage({ type: 'KLM_GO_TO', path: event.state.path, url: event.state.path }, baseOrigin);
+      } else {
+        frame.contentWindow.postMessage({ type: 'KLM_GO_BACK' }, baseOrigin);
+      }
     }
   });
 
