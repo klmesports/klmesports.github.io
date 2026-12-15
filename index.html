@@ -412,6 +412,8 @@ body.obs-mode .status-screen {
     showError();
   });
 
+  let lastPushedHash = "";
+
   window.addEventListener('message', (event) => {
     if (event.origin !== baseOrigin) return;
     if (!event.data || typeof event.data !== 'object') return;
@@ -420,6 +422,12 @@ body.obs-mode .status-screen {
       sendUnlockKey();
     } else if (event.data.type === 'KLM_OPEN_GOOGLE_LOGIN') {
       openParentGoogleOverlay();
+    } else if (event.data.type === 'KLM_GO_HOME') {
+      sendUnlockKey();
+      if (!isObsMode) disableTransparentWrapper();
+      lastPushedHash = "";
+      isPopStateNavigation = false;
+      history.replaceState({ path: '/', hash: '' }, '', window.location.pathname + window.location.search);
     } else if (event.data.type === 'KLM_NAVIGATE') {
       sendUnlockKey();
       const navHash = String(event.data.hash || "");
@@ -428,8 +436,12 @@ body.obs-mode .status-screen {
       } else if (!isObsMode) {
         disableTransparentWrapper();
       }
-      if (!isPopStateNavigation) {
-        history.pushState({ path: event.data.path || event.data.url }, '', window.location.pathname + window.location.search);
+      if (!navHash) {
+        lastPushedHash = "";
+        history.replaceState({ path: '/', hash: '' }, '', window.location.pathname + window.location.search);
+      } else if (!isPopStateNavigation && navHash !== lastPushedHash) {
+        lastPushedHash = navHash;
+        history.pushState({ path: event.data.path || event.data.url, hash: navHash }, '', window.location.pathname + window.location.search);
       }
       isPopStateNavigation = false;
     }
@@ -442,11 +454,8 @@ body.obs-mode .status-screen {
     }
     if (frame.contentWindow) {
       isPopStateNavigation = true;
-      if (event.state && event.state.path) {
-        frame.contentWindow.postMessage({ type: 'KLM_GO_TO', path: event.state.path, url: event.state.path }, baseOrigin);
-      } else {
-        frame.contentWindow.postMessage({ type: 'KLM_GO_BACK' }, baseOrigin);
-      }
+      frame.contentWindow.postMessage({ type: 'KLM_GO_BACK' }, baseOrigin);
+      setTimeout(() => { isPopStateNavigation = false; }, 350);
     }
   });
 
